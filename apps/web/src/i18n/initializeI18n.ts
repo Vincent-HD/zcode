@@ -1,6 +1,7 @@
 import { initializeGT } from "gt-react";
 
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
+import { withZcodeTranslations } from "../zcode/translations";
 
 // English is the source text, so it never loads a chunk.
 async function loadTranslations(locale: string): Promise<unknown> {
@@ -14,6 +15,6 @@ export function initializeI18n(): void {
   initializeGT({
     defaultLocale: DEFAULT_LOCALE,
     locales: [...SUPPORTED_LOCALES],
-    loadTranslations,
+    loadTranslations: withZcodeTranslations(loadTranslations),
   });
 }

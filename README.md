@@ -1,3 +1,6 @@
+> **Z Code fork:** this is a personal fork of T3 Code. Its features and Nix install are in
+> [ZCODE-FEATURES.md](./ZCODE-FEATURES.md). The original README follows.
+
 <p align="center">
   <a href="https://t3.codes">
     <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />

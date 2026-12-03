@@ -1,3 +1,8 @@
+> **Z Code fork:** read [ZCODE.md](ZCODE.md) first. Its rules override this file where they conflict.
+> **RULE ZERO, above everything else here: stay out of upstream files.** Fork code lives in fork-owned
+> files and upstream files only get a one-line hook, so rebases stay cheap. ZCODE.md says how, and
+> `scripts/zcode-upstream-surface.sh --check` enforces it.
+
 # T3 Code
 
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.

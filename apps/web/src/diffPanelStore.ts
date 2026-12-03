@@ -8,6 +8,7 @@ import {
   type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
+import type { JjDiffPanelSelection } from "./zcode/jj-diff-selection";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -20,6 +21,7 @@ export interface ToolCallDiffTarget {
 }
 
 export type DiffPanelSelection =
+  | JjDiffPanelSelection
   | ({ kind: "tool-call" } & ToolCallDiffTarget)
   | { kind: "branch"; baseRef: string | null }
   | { kind: "unstaged" }

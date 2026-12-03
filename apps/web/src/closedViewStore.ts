@@ -13,6 +13,7 @@ import { decodeLinkedThreadSurface } from "./linkedThreadSurface";
 import { resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
+import { isZcodeRightPanelSurface } from "./zcode/right-panel-kinds";
 
 export type ClosedView =
   | {
@@ -60,6 +61,7 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
   if (view.kind !== "panel-tab") return false;
   const surface = view.surface;
   if (!surface || typeof surface.id !== "string") return false;
+  if (isZcodeRightPanelSurface(surface)) return surface.id === surface.kind;
   switch (surface.kind) {
     case "diff":
     case "files":

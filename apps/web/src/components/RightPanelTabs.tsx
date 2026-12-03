@@ -83,6 +83,12 @@ import type { RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
+import { isZcodeRightPanelSurface } from "~/zcode/right-panel-kinds";
+import {
+  ZcodeSurfaceIcon,
+  zcodeSurfaceTitle,
+  type ZcodeSurfaceLaunchers,
+} from "~/zcode/right-panel-surfaces";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -172,6 +178,7 @@ export interface RightPanelTabsProps {
   onAddBrowserInProfile: (profileId: string) => void;
   onAddTerminal: () => void;
   onAddDiff: () => void;
+  zcodeLaunchers?: ZcodeSurfaceLaunchers | undefined;
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
@@ -356,6 +363,7 @@ function RightPanelEmptyState(props: {
   browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   onAddTerminal: () => void;
   onAddDiff: () => void;
+  zcodeLaunchers?: ZcodeSurfaceLaunchers | undefined;
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
@@ -401,6 +409,7 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
       onClick: props.onAddFiles,
     },
+    ...(props.zcodeLaunchers ?? []),
     {
       label: msg("Diff"),
       icon: FileDiff,
@@ -619,6 +628,7 @@ function surfaceTitle(
   terminalLabelsById: ReadonlyMap<string, string>,
   resolve: MessageResolver = m,
 ): string {
+  if (isZcodeRightPanelSurface(surface)) return zcodeSurfaceTitle(surface);
   switch (surface.kind) {
     case "diff":
       return resolve(msg("Diff"));
@@ -709,6 +719,7 @@ function SurfaceIcon({
   environmentId: EnvironmentId | null;
   pullRequestStatusSeed: PullRequestTabStatusSeed | undefined;
 }) {
+  if (isZcodeRightPanelSurface(surface)) return <ZcodeSurfaceIcon surface={surface} />;
   switch (surface.kind) {
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
@@ -1304,6 +1315,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.files),
       onClick: props.onAddFiles,
     },
+    ...(props.zcodeLaunchers ?? []),
     {
       label: msg("Diff"),
       icon: FileDiff,
@@ -1847,6 +1859,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             browserProfiles={browserProfiles}
             onAddTerminal={props.onAddTerminal}
             onAddDiff={props.onAddDiff}
+            zcodeLaunchers={props.zcodeLaunchers}
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}

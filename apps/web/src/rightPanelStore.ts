@@ -19,6 +19,12 @@ import {
 } from "./linkedThreadSurface";
 import type { ThreadPanelPresentation } from "./rightPanelLayout";
 import type { ChatFileAttachment } from "./types";
+import {
+  ZCODE_RIGHT_PANEL_KINDS,
+  isZcodeRightPanelKind,
+  zcodeSingletonSurface,
+  type ZcodeRightPanelSurface,
+} from "./zcode/right-panel-kinds";
 
 const RIGHT_PANEL_KINDS = [
   "diff",
@@ -33,6 +39,7 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  ...ZCODE_RIGHT_PANEL_KINDS,
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -46,6 +53,7 @@ export interface DeviceTabTarget {
 }
 
 export type RightPanelSurface =
+  | ZcodeRightPanelSurface
   | { id: `browser:${string}`; kind: "preview"; resourceId: string }
   | { id: "browser:new"; kind: "preview"; resourceId: null }
   | { id: "device" | `device:${string}`; kind: "device"; target?: DeviceTabTarget; title?: string }
@@ -324,6 +332,7 @@ const singletonSurface = (
     | "workflow-run"
   >,
 ): RightPanelSurface => {
+  if (isZcodeRightPanelKind(kind)) return zcodeSingletonSurface(kind);
   switch (kind) {
     case "diff":
       return { id: "diff", kind };

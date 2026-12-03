@@ -126,6 +126,7 @@ import { serverEnvironment } from "../state/server";
 import { reviewEnvironment } from "../state/review";
 import { filesystemEnvironment } from "../state/filesystem";
 import { vcsEnvironment } from "../state/vcs";
+import { JjDiffScopeItem, useJjDiff } from "../zcode/use-jj-diff";
 import { buildBaseRefChoices, filterBaseRefChoices } from "../lib/baseRefChoices";
 import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
 
@@ -308,8 +309,15 @@ export default function DiffPanel({
     serverConfig?.availableEditors ?? [],
   );
   const getDiffFileContents = useAtomCommand(reviewEnvironment.diffFileContents);
+  const jjDiff = useJjDiff({
+    routeThreadRef,
+    environmentId: activeThread?.environmentId ?? null,
+    activeCwd,
+    supportsJjDiff: serverConfig?.environment.capabilities.jjPanelDiff,
+    serverConfigLoaded: Boolean(serverConfig),
+  });
   const gitStatusQuery = useEnvironmentQuery(
-    activeThread !== null && activeThread !== undefined && activeCwd != null
+    !jjDiff && activeThread !== null && activeThread !== undefined && activeCwd != null
       ? vcsEnvironment.status({
           environmentId: activeThread.environmentId,
           input: { cwd: activeCwd },
@@ -431,9 +439,10 @@ export default function DiffPanel({
     diffSelection.kind === "branch" || diffSelection.kind === "commit"
       ? diffSelection.baseRef
       : null;
-  const selectedFilePath = diffSelection.kind === "turn" ? (diffSelection.filePath ?? null) : null;
+  const selectedFilePath =
+    diffSelection.kind === "turn" ? (diffSelection.filePath ?? null) : (jjDiff?.filePath ?? null);
   const selectedFileRevealRequestId =
-    diffSelection.kind === "turn" ? diffSelection.revealRequestId : 0;
+    diffSelection.kind === "turn" ? diffSelection.revealRequestId : (jjDiff?.revealRequestId ?? 0);
   const selectedTurn =
     selectedRunId === null
       ? undefined
@@ -446,7 +455,7 @@ export default function DiffPanel({
       ? `turn:${selectedTurn.runId}`
       : selectedCommitSha !== null
         ? `commit:${selectedCommitSha}`
-        : selectedGitScope;
+        : (jjDiff?.sectionId ?? selectedGitScope);
   const collapseScopeKey = panelThreadRef
     ? `${panelThreadRef.environmentId}:${panelThreadRef.threadId}:${reviewSectionId}`
     : null;
@@ -559,7 +568,7 @@ export default function DiffPanel({
       ? (selectedCommitSubject ?? gt`Commit ${{ sha: selectedCommitSha.slice(0, 7) }}`)
       : selectedGitScope === "unstaged"
         ? gt`Uncommitted`
-        : gt`Changes`;
+        : (jjDiff?.label ?? gt`Changes`);
   const selectedTurnLabel = gt`Turn ${{ count: selectedCheckpointTurnCount ?? "?" }}`;
   const selectedScopeLabel = toolCallSelection
     ? gt`Tool call`
@@ -591,11 +600,11 @@ export default function DiffPanel({
     void openLink(url, { event });
   };
   const refreshPreviewQuery = branchDiffPreview.refresh;
-  const refreshDiffFromUserAction = refreshPreviewQuery;
+  const refreshDiffFromUserAction = jjDiff?.refresh ?? refreshPreviewQuery;
 
   const threadFolderName = activeProject?.title ?? gt`Project folder`;
   const preview = branchDiffPreview.data;
-  const gitDiff = selectedGitSource?.diff;
+  const gitDiff = jjDiff ? jjDiff.patch : selectedGitSource?.diff;
 
   const toolCallPreview =
     toolCallSelection && toolCallItem?.type === "file_change"
@@ -626,12 +635,13 @@ export default function DiffPanel({
     (isGitSelection && selectedGitSource?.truncated === true) ||
     (!toolCallSelection &&
       selectedTurn !== undefined &&
-      selectedPatch?.endsWith(CHECKPOINT_DIFF_TRUNCATED_MARKER) === true);
+      selectedPatch?.endsWith(CHECKPOINT_DIFF_TRUNCATED_MARKER) === true) ||
+    jjDiff?.truncated === true;
   const selectedPatchQuery = toolCallSelection
     ? toolCallDetail
     : selectedTurn
       ? activeCheckpointDiff
-      : branchDiffPreview;
+      : (jjDiff ?? branchDiffPreview);
   const isLoadingSelectedPatch =
     selectedPatchQuery.isPending &&
     (selectedPatchQuery.data === null ||
@@ -640,7 +650,7 @@ export default function DiffPanel({
     ? toolCallDetail.error
     : selectedTurn
       ? activeCheckpointDiff.error
-      : branchDiffPreview.error;
+      : (jjDiff ?? branchDiffPreview).error;
   const hasResolvedPatch = typeof selectedPatch === "string";
   const hasNoNetChanges =
     hasResolvedPatch &&
@@ -660,8 +670,8 @@ export default function DiffPanel({
           lazySource ? undefined : selectedPatch,
           `diff-panel:${resolvedTheme}`,
           {
-            compactPartialHunkOffsets: isGitSelection,
-            ...(toolCallSelection ? { ignoreWhitespace: diffIgnoreWhitespace } : {}),
+            compactPartialHunkOffsets: isGitSelection || jjDiff !== null,
+            ...(toolCallSelection || jjDiff ? { ignoreWhitespace: diffIgnoreWhitespace } : {}),
           },
           messages,
         );
@@ -794,7 +804,9 @@ export default function DiffPanel({
     },
   );
 
-  const isRefreshingDiff = branchDiffPreview.isPending || areFilePatchesPending;
+  const isRefreshingDiff = jjDiff
+    ? isLoadingSelectedPatch
+    : branchDiffPreview.isPending || areFilePatchesPending;
   const pathOccurrences = new Map<string, number>();
   const renderableFileEntries = buildFileDiffEntries(renderableFiles).map((entry) => {
     if (!isGitSelection) return entry;
@@ -1067,7 +1079,7 @@ export default function DiffPanel({
   const selectedScopeValue = toolCallSelection
     ? ""
     : selectedRunId === null
-      ? selectedCommitValue || selectedGitScope
+      ? (jjDiff?.scopeValue ?? (selectedCommitValue || selectedGitScope))
       : selectedTurn?.runId === latestTurn?.runId
         ? "latest"
         : selectedTurnValue;
@@ -1148,6 +1160,7 @@ export default function DiffPanel({
           ) : null}
           <DropdownMenuContent align="start">
             <DropdownMenuRadioGroup value={selectedScopeValue} onValueChange={selectScopeValue}>
+              {jjDiff && <JjDiffScopeItem label={jjDiff.label} />}
               {turnDiffsOnly ? null : (
                 <>
                   <DropdownMenuRadioItem value="branch" closeOnClick>
@@ -1535,7 +1548,7 @@ export default function DiffPanel({
             />
           </span>
         ) : null}
-        {canRefreshGitDiff && (
+        {(canRefreshGitDiff || jjDiff?.canRefresh) && (
           <SharedTooltipTrigger
             render={
               <Button
@@ -1686,6 +1699,10 @@ export default function DiffPanel({
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>No completed turns yet.</T>
         </div>
+      ) : jjDiff?.blockedMessage ? (
+        <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
+          {jjDiff.blockedMessage}
+        </div>
       ) : isGitSelection && !canReadFiles ? (
         fileAccess.isPending ? (
           <DiffPanelLoadingState label={gt`Checking file access...`} />
@@ -1752,7 +1769,7 @@ export default function DiffPanel({
                           ? gt`Loading uncommitted changes...`
                           : selectedGitScope === "commit"
                             ? gt`Loading commit...`
-                            : gt`Loading changes...`
+                            : (jjDiff?.loadingLabel ?? gt`Loading changes...`)
                   }
                 />
               ) : (

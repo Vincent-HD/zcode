@@ -18,6 +18,11 @@ import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore"
 import type { ShortcutMatchContext } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import { isZcodeRightPanelSurface } from "../../zcode/right-panel-kinds";
+import {
+  ZcodeRightPanelSurfaceContent,
+  type ZcodeRightPanelContext,
+} from "../../zcode/right-panel-surfaces";
 import {
   PersistentThreadTerminalPanel,
   type PersistentThreadTerminalPanelProps,
@@ -86,10 +91,13 @@ export function RightPanelSurfaceContent(props: {
   readonly issuesSupported: boolean;
   readonly files: RightPanelFileProps;
   readonly sideChatParentPanel: SideChatParentPanel;
+  readonly zcode: ZcodeRightPanelContext;
 }) {
   const { surface, threadRef, visible, onCloseSurface } = props;
   const gt = useGT();
   if (surface === null) return null;
+  if (isZcodeRightPanelSurface(surface))
+    return <ZcodeRightPanelSurfaceContent {...props} surface={surface} />;
   switch (surface.kind) {
     case "preview":
       return (

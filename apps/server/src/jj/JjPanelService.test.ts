@@ -524,6 +524,35 @@ describe("JjPanelService real jj repositories", () => {
     }).pipe(Effect.provide(live)),
   );
 
+  it.live("lists a bookmark left behind on an older trunk beside the stack above trunk", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.cli(["describe", "-m", "old trunk"]);
+      yield* f.cli(["bookmark", "create", "t3/x", "-r", "@"]);
+      yield* f.cli(["new", "-m", "new trunk"]);
+      yield* f.cli(["bookmark", "create", "main", "-r", "@"]);
+      yield* f.cli(["config", "set", "--repo", 'revset-aliases."trunk()"', '"main"']);
+      yield* f.cli(["config", "set", "--repo", 'revset-aliases."immutable_heads()"', '"main"']);
+      yield* f.cli(["new", "-m", "fix: work"]);
+      yield* f.cli(["new"]);
+      const panel = yield* f.ready({
+        cwd: f.cwd,
+        revset: 'trunk()..@ | trunk() | bookmarks(exact:"t3/x")',
+      });
+      expect(
+        panel.rows.slice(1).map((row) => ({
+          summary: row.summary,
+          immutable: row.immutable === true,
+          bookmarks: row.bookmarks ?? [],
+        })),
+      ).toEqual([
+        { summary: "fix: work", immutable: false, bookmarks: [] },
+        { summary: "new trunk", immutable: true, bookmarks: ["main"] },
+        { summary: "old trunk", immutable: true, bookmarks: ["t3/x"] },
+      ]);
+    }).pipe(Effect.provide(live)),
+  );
+
   it.live(
     "enforces read versus write scopes through RPC middleware before real service execution",
     () =>

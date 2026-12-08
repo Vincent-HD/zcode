@@ -45,7 +45,7 @@ import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import {
-  JJ_GIT_ACTIONS_VIEW,
+  jjGitActionsView,
   jjGitActionBlocker,
   jjGitActionsState,
   jjNextBookmarkName,
@@ -99,19 +99,31 @@ interface JjGitActionsControlProps {
   render: (showActions: boolean) => ReactNode;
 }
 
-export const JjGitActionsControl = (props: JjGitActionsControlProps) =>
-  props.threadRef && props.target && props.showActions !== false ? (
+export const JjGitActionsControl = (props: JjGitActionsControlProps) => {
+  const threadShell = useQuietThreadShell(props.threadRef);
+  const branch = threadShell?.branch ?? null;
+  return props.threadRef && props.target && props.showActions !== false ? (
+    // The rows read depend on the branch, so a renamed branch starts from a fresh read.
     <WorkspaceJjGitActions
+      key={branch}
       {...props}
       environmentId={props.threadRef.environmentId}
       cwd={props.target.cwd}
+      branch={branch}
+      threadProjectId={threadShell?.projectId ?? null}
     />
   ) : (
     props.render(props.showActions !== false)
   );
+};
 
 const WorkspaceJjGitActions = (
-  props: JjGitActionsControlProps & { environmentId: EnvironmentId; cwd: string },
+  props: JjGitActionsControlProps & {
+    environmentId: EnvironmentId;
+    cwd: string;
+    branch: string | null;
+    threadProjectId: ProjectId | null;
+  },
 ) => {
   const gt = useGT();
   const { environmentId, cwd } = props;
@@ -120,8 +132,8 @@ const WorkspaceJjGitActions = (
   const enabled = capabilities?.jjPanel === true && capabilities.jjPanelActions === true && canRead;
   const canRun = useAtomValue(jjEnvironment.runAction.permissionAtom(environmentId));
   const canPublish = useAtomValue(jjEnvironment.forgePublish.permissionAtom(environmentId));
-  const threadProjectId = useQuietThreadShell(props.threadRef)?.projectId;
-  const projectId = props.owner?.projectId ?? threadProjectId ?? null;
+  const projectId = props.owner?.projectId ?? props.threadProjectId;
+  const view = jjGitActionsView(props.branch);
   const getPanel = useAtomCommand(jjEnvironment.getPanel, COMMAND_OPTIONS);
   const runAction = useAtomCommand(jjEnvironment.runAction, COMMAND_OPTIONS);
   const forgePreview = useAtomCommand(jjEnvironment.forgePreview, COMMAND_OPTIONS);
@@ -175,7 +187,7 @@ const WorkspaceJjGitActions = (
     const request = ++generation.current;
     const result = await getPanel({
       environmentId,
-      input: jjRefreshInput({ cwd, view: JJ_GIT_ACTIONS_VIEW, current }),
+      input: jjRefreshInput({ cwd, view, current }),
     });
     if (request !== generation.current || !AsyncResult.isSuccess(result)) return;
     const merge = mergeJjSnapshot(current, result.value);
@@ -332,7 +344,7 @@ const WorkspaceJjGitActions = (
         cwd,
         workspaceIdentity: current.workspaceIdentity,
         expectedOperationId: current.operationId,
-        view: JJ_GIT_ACTIONS_VIEW,
+        view,
         action,
       },
     });

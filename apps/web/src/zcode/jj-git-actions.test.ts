@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   jjGitActionBlocker,
   jjGitActionsState,
+  jjGitActionsView,
   jjNextBookmarkName,
   jjQuickAction,
 } from "./jj-git-actions";
@@ -46,6 +47,34 @@ describe("jjGitActionsState", () => {
     expect(
       jjQuickAction({ state: result, canCreatePullRequest: true, hasPullRequest: false }),
     ).toBe("push");
+  });
+
+  it("moves a worktree bookmark left on an older trunk up to the committed work", () => {
+    const work = row("b", { summary: "fix: thing" });
+    const oldTrunk = row("2", { immutable: true, summary: "old main", bookmarks: ["t3/x"] });
+    const result = state([row("a", { empty: true }), work, trunk([]), oldTrunk]);
+    expect(result).toMatchObject({
+      target: work,
+      bookmark: "t3/x",
+      bookmarkCommitId: oldTrunk.commitId,
+      needsMove: true,
+      pushed: false,
+      baseBookmark: "main",
+    });
+    expect(result.stack).toEqual([{ row: work, bookmark: "t3/x" }]);
+    expect(jjGitActionBlocker(result, "push")).toBeNull();
+    expect(
+      jjQuickAction({ state: result, canCreatePullRequest: true, hasPullRequest: false }),
+    ).toBe("push");
+  });
+
+  it("prefers the work's own bookmark over one left on an older trunk", () => {
+    const work = row("b", { summary: "fix", bookmarks: ["t3/y"] });
+    const oldTrunk = row("2", { immutable: true, summary: "old main", bookmarks: ["t3/x"] });
+    expect(state([row("a", { empty: true }), work, trunk([]), oldTrunk])).toMatchObject({
+      bookmark: "t3/y",
+      needsMove: false,
+    });
   });
 
   it("commits first, then pushes, then offers the pull request", () => {
@@ -145,6 +174,15 @@ describe("jjGitActionsState", () => {
     expect(jjNextBookmarkName({ base: "t3/x", taken: ["t3/x"] })).toBe("t3/x-2");
     expect(jjNextBookmarkName({ base: "t3/x-2", taken: ["t3/x", "t3/x-2", "t3/x-3"] })).toBe(
       "t3/x-4",
+    );
+  });
+});
+
+describe("jjGitActionsView", () => {
+  it("adds the thread's branch as an exact, quoted bookmark", () => {
+    expect(jjGitActionsView(null)).toEqual({ revset: "trunk()..@ | trunk()", limit: 300 });
+    expect(jjGitActionsView('t3/fix "x"').revset).toBe(
+      'trunk()..@ | trunk() | bookmarks(exact:"t3/fix \\"x\\"")',
     );
   });
 });

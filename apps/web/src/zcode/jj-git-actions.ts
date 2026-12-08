@@ -1,7 +1,13 @@
 import type { JjLogRow } from "@t3tools/contracts";
 
-/** The working copy's mutable stack down to trunk, which is all the actions look at. */
-export const JJ_GIT_ACTIONS_VIEW = { revset: "trunk()..@ | trunk()", limit: 300 } as const;
+/**
+ * The working copy's mutable stack down to trunk, which is all the actions look at, plus the
+ * thread's branch: a worktree's bookmark stays on the trunk it started from once trunk moves on.
+ */
+export const jjGitActionsView = (branch: string | null) => ({
+  revset: `trunk()..@ | trunk()${branch ? ` | bookmarks(exact:${JSON.stringify(branch)})` : ""}`,
+  limit: 300,
+});
 
 // jj's default trunk() candidates. A remote bookmark in sync with its local one is not listed
 // on the row, so these names are how trunk's own bookmark is told from the work's.
@@ -74,6 +80,7 @@ export const jjGitActionsState = (input: {
     ...(target ? [target] : []),
     ...(trunk ? [trunk] : []),
     ...mutable.filter((row) => row !== target),
+    ...input.rows.filter((row) => row.immutable && !row.root && row !== trunk),
   ].find((row) => ownBookmarks(row).length > 0);
   const bookmark = bookmarkRow ? (ownBookmarks(bookmarkRow)[0] ?? null) : null;
   const needsMove = target !== null && bookmarkRow !== undefined && bookmarkRow !== target;

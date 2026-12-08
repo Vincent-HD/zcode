@@ -1,7 +1,7 @@
 import type { JjLogRow } from "@t3tools/contracts";
 
 /** The working copy's mutable stack down to trunk, which is all the actions look at. */
-export const JJ_GIT_ACTIONS_VIEW = { revset: "trunk()..@ | trunk()", limit: 50 } as const;
+export const JJ_GIT_ACTIONS_VIEW = { revset: "trunk()..@ | trunk()", limit: 300 } as const;
 
 // jj's default trunk() candidates. A remote bookmark in sync with its local one is not listed
 // on the row, so these names are how trunk's own bookmark is told from the work's.
